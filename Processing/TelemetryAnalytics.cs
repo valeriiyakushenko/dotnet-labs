@@ -1,3 +1,4 @@
+using IoTTelemetryLab.Evaluation;
 using IoTTelemetryLab.Models;
 
 namespace IoTTelemetryLab.Processing;
@@ -11,13 +12,15 @@ public static class TelemetryAnalytics
     /// <param name="readings">Очищений потік показів.</param>
     /// <param name="type">Тип датчика.</param>
     /// <param name="target">Шуканий рівень небезпеки.</param>
+    /// <param name="registry">Реєстр оцінювачів.</param>
     /// <returns>Кількість показів з рівнем <paramref name="target"/>.</returns>
     public static int CountByStatus(
         IEnumerable<TelemetryReading> readings,
         SensorType type,
-        SafetyStatus target)
+        SafetyStatus target,
+        SensorEvaluatorRegistry registry)
     {
-        return readings.Count(r => StatusEvaluator.Evaluate(type, r.Value) == target);
+        return readings.Count(r => registry.Evaluate(type, r.Value) == target);
     }
 
     // рахуємо скільки разів зустрічається мінімальне значення в вибірці (Min + Count)

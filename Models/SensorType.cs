@@ -7,5 +7,6 @@ public enum SensorType
 {
     Temperature,
     Vibration,
-    Voltage
+    Voltage,
+    Humidity   // ЛР2, варіант 1: відносна вологість, %
 }
