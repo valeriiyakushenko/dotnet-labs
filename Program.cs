@@ -1,76 +1,41 @@
+using System.Text;
 using IoTTelemetryLab.Data;
-using IoTTelemetryLab.Evaluation;
-using IoTTelemetryLab.Models;
-using IoTTelemetryLab.Monitoring;
-using IoTTelemetryLab.Monitoring.Subscribers;
-using IoTTelemetryLab.Processing;
+using IoTTelemetryLab.Scenarios;
 
-const string deviceId = "sensor-07";
-const SensorType sensorType = SensorType.Humidity;
+// Щоб кирилиця коректно вводилась і виводилась у консолі
+Console.InputEncoding = Encoding.UTF8;
+Console.OutputEncoding = Encoding.UTF8;
 
-// Завдання А: новий тип датчика - лише новий клас і один рядок Register
-var registry = EvaluatorSetup.CreateDefaultRegistry();
-registry.Register(SensorType.Humidity, new HumidityEvaluator());
+using var context = new AppDbContext();
 
-var monitor = new TelemetryMonitor(registry, sensorType);
-
-var counter = new CriticalCounterSubscriber();
-var warningCounter = new WarningCounterSubscriber();
-
-// Multicast: три незалежних підписники на одну подію
-monitor.OnStatusEvaluated += ConsoleAlertSubscriber.OnStatusEvaluated;
-monitor.OnStatusEvaluated += counter.OnStatusEvaluated;
-monitor.OnStatusEvaluated += warningCounter.OnStatusEvaluated;
-
-// вологість 0-100%, щоб потрапляли і Warning, і Critical
-var rawData = TelemetryGenerator.GenerateRawBatch(deviceId, count: 50, minValue: 0, maxValue: 100);
-var cleaned = TelemetryCleaner.RemoveInvalid(rawData).ToList();
-Console.WriteLine($"Отримано показів: {rawData.Count}, після очищення: {cleaned.Count}\n");
-
-foreach (var reading in cleaned)
+// Кожен крок ЛР3 винесено в окремий клас у папці Scenarios,
+// а тут лише меню, щоб усі CRUD-операції лишались доступними
+while (true)
 {
-    monitor.Process(reading);
-}
+    Console.WriteLine("\n===== IoTTelemetryLab: ЛР3 =====");
+    Console.WriteLine("  1 - наповнити базу (Create)");
+    Console.WriteLine("  2 - переглянути сенсори та покази (Read)");
+    Console.WriteLine("  3 - перейменувати сенсор (Update)");
+    Console.WriteLine("  4 - видалити сенсор (Delete, каскад)");
+    Console.WriteLine("  5 - видалити покази за умовою (Delete)");
+    Console.WriteLine("  6 - статистика за поверхом (варіант 1)");
+    Console.Write("Оберіть пункт (порожній рядок - вихід): ");
 
-Console.WriteLine($"\nВсього критичних станів зафіксовано лічильником: {counter.CriticalCount}");
-Console.WriteLine($"Всього Warning-станів зафіксовано лічильником: {warningCounter.WarningCount}");
-Console.WriteLine($"Перевірка CountByStatus: Critical = " +
-    $"{TelemetryAnalytics.CountByStatus(cleaned, sensorType, SafetyStatus.Critical, registry)}, " +
-    $"Warning = {TelemetryAnalytics.CountByStatus(cleaned, sensorType, SafetyStatus.Warning, registry)}");
+    var choice = Console.ReadLine()?.Trim();
+    if (string.IsNullOrEmpty(choice))
+    {
+        break;
+    }
 
-// Завдання Б: той самий оцінювач, але через Func (лямбда замість класу)
-Func<double, SafetyStatus> humidityFunc = value => value switch
-{
-    < 20 or > 90 => SafetyStatus.Critical,
-    < 30 or > 80 => SafetyStatus.Warning,
-    _ => SafetyStatus.Normal
-};
-
-var classEvaluator = new HumidityEvaluator();
-int mismatches = cleaned.Count(r => classEvaluator.Evaluate(r.Value) != humidityFunc(r.Value));
-
-// замінюємо в реєстрі клас на лямбду і проганяємо ті самі дані ще раз
-registry.Register(SensorType.Humidity, humidityFunc);
-
-var funcMonitor = new TelemetryMonitor(registry, sensorType);
-var funcCounter = new CriticalCounterSubscriber();
-var funcWarningCounter = new WarningCounterSubscriber();
-funcMonitor.OnStatusEvaluated += funcCounter.OnStatusEvaluated;
-funcMonitor.OnStatusEvaluated += funcWarningCounter.OnStatusEvaluated;
-
-foreach (var reading in cleaned)
-{
-    funcMonitor.Process(reading);
-}
-
-Console.WriteLine($"\nОцінювач через Func: Critical = {funcCounter.CriticalCount}, " +
-    $"Warning = {funcWarningCounter.WarningCount}");
-Console.WriteLine($"Розбіжностей між класом і Func: {mismatches} з {cleaned.Count}");
-
-// ручна перевірка граничних значень
-double[] testValues = { 15, 20, 25, 30, 50, 80, 85, 90, 95 };
-Console.WriteLine("\nПеревірка порогів (клас / Func):");
-foreach (var v in testValues)
-{
-    Console.WriteLine($"  {v,3}% -> {classEvaluator.Evaluate(v),-8} / {humidityFunc(v)}");
+    Console.WriteLine();
+    switch (choice)
+    {
+        case "1": SeedScenario.Run(context); break;
+        case "2": ReadScenario.Run(context); break;
+        case "3": RenameDeviceScenario.Run(context); break;
+        case "4": DeleteDeviceScenario.Run(context); break;
+        case "5": DeleteRecordsScenario.Run(context); break;
+        case "6": FloorStatsScenario.Run(context); break;
+        default: Console.WriteLine("  Невідомий пункт меню."); break;
+    }
 }
