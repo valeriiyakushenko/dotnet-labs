@@ -8,17 +8,15 @@ namespace IoTTelemetryLab.Data;
 /// </summary>
 public class AppDbContext : DbContext
 {
+    /// <summary>Налаштування (провайдер, рядок підключення, журнал) надходять з DI-контейнера.</summary>
+    /// <param name="options">Параметри контексту.</param>
+    public AppDbContext(DbContextOptions<AppDbContext> options) : base(options) { }
+
     /// <summary>Таблиця пристроїв.</summary>
     public DbSet<Device> Devices => Set<Device>();
 
     /// <summary>Таблиця показів.</summary>
     public DbSet<TelemetryRecord> Records => Set<TelemetryRecord>();
-
-    /// <inheritdoc />
-    protected override void OnConfiguring(DbContextOptionsBuilder options)
-    {
-        options.UseSqlite("Data Source=iot_telemetry.db");
-    }
 
     /// <inheritdoc />
     protected override void OnModelCreating(ModelBuilder modelBuilder)
